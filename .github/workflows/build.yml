@@ -17,6 +17,10 @@ jobs:
           unzip -o Dimon-app*.zip
           echo "===== ANDROID MANIFEST ====="
           cat Dimon/app/src/main/AndroidManifest.xml
+          echo "===== MAIN ACTIVITY ====="
+          cat Dimon/app/src/main/java/ru/dimon/pet/MainActivity.java
+          echo "===== PET SERVICE ====="
+          cat Dimon/app/src/main/java/ru/dimon/pet/PetService.java
           echo "===== PERMISSION REQUESTS IN SOURCE ====="
           grep -RniE 'requestPermissions|checkSelfPermission|MANAGE_|WRITE_SETTINGS|PACKAGE_USAGE_STATS|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|REQUEST_INSTALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS|READ_MEDIA' Dimon/app/src/main || true
       - name: Build APK
