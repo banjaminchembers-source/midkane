@@ -23,6 +23,88 @@ jobs:
           cat Dimon/app/src/main/java/ru/dimon/pet/PetService.java
           echo "===== PERMISSION REQUESTS IN SOURCE ====="
           grep -RniE 'requestPermissions|checkSelfPermission|MANAGE_|WRITE_SETTINGS|PACKAGE_USAGE_STATS|SYSTEM_ALERT_WINDOW|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|REQUEST_INSTALL_PACKAGES|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS|READ_MEDIA' Dimon/app/src/main || true
+      - name: Remove overlay permission and run Dimon inside the app
+        run: |
+          cat > Dimon/app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="Димон" android:icon="@android:drawable/star_big_on" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > Dimon/app/src/main/java/ru/dimon/pet/MainActivity.java <<'EOF'
+          package ru.dimon.pet;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
+          import android.graphics.Canvas;
+          import android.graphics.Paint;
+          import android.view.View;
+          import android.view.MotionEvent;
+          import java.io.InputStream;
+
+          public class MainActivity extends Activity {
+              @Override public void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                  setContentView(new PetView());
+              }
+
+              final class PetView extends View {
+                  final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                  final String[] poses = {"super","hello","dance","think","laugh","guitar","read","sleep","nap","shrug","sing","point","wipe","surprise"};
+                  final Bitmap[][] frames = new Bitmap[poses.length][4];
+                  int pose = 0;
+                  long changed = System.currentTimeMillis();
+                  PetView() {
+                      super(MainActivity.this);
+                      setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+                      for (int i=0;i<poses.length;i++) for (int j=0;j<4;j++) {
+                          try (InputStream in=getAssets().open(poses[i]+"_"+j+".png")) {
+                              frames[i][j]=BitmapFactory.decodeStream(in);
+                          } catch (Exception ignored) { }
+                      }
+                      setOnTouchListener((v,e)->{
+                          if (e.getAction()==MotionEvent.ACTION_UP) {
+                              pose=(pose+1)%poses.length;
+                              changed=System.currentTimeMillis();
+                              invalidate();
+                          }
+                          return true;
+                      });
+                  }
+                  @Override protected void onDraw(Canvas c) {
+                      super.onDraw(c);
+                      c.drawColor(0xFFF4F1E8);
+                      long elapsed=System.currentTimeMillis()-changed;
+                      if (elapsed>6500) { pose=(pose+1)%poses.length; changed=System.currentTimeMillis(); elapsed=0; }
+                      int frame=(int)((elapsed/260)%4);
+                      Bitmap b=frames[pose][frame];
+                      if (b==null) b=frames[0][0];
+                      if (b!=null) {
+                          float maxW=getWidth()*0.82f, maxH=getHeight()*0.68f;
+                          float scale=Math.min(maxW/b.getWidth(),maxH/b.getHeight());
+                          float w=b.getWidth()*scale, h=b.getHeight()*scale;
+                          c.drawBitmap(b,null, new android.graphics.RectF((getWidth()-w)/2f,(getHeight()-h)/2f+35,(getWidth()+w)/2f,(getHeight()+h)/2f+35),p);
+                      }
+                      p.setColor(0xFF252525); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(22);
+                      c.drawText("Димон",getWidth()/2f,42,p);
+                      p.setTextSize(14); p.setColor(0xFF666666);
+                      c.drawText("Нажми на меня, чтобы сменить действие",getWidth()/2f,getHeight()-28,p);
+                      postInvalidateDelayed(80);
+                  }
+              }
+          }
+          EOF
+          echo "Overlay permission references remaining:"
+          grep -RniE 'SYSTEM_ALERT_WINDOW|ACTION_MANAGE_OVERLAY_PERMISSION|TYPE_APPLICATION_OVERLAY|canDrawOverlays' Dimon/app/src/main || true
       - name: Build APK
         run: cd Dimon && gradle assembleDebug
       - uses: actions/upload-artifact@v4
